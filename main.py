@@ -33,6 +33,10 @@ TEXT_FIELDS = (
     ("astrbot_plugin_livingmemory_config.json", ("provider_settings", "llm_provider_id"), "livingmemory 记忆", "id"),
     ("astrbot_plugin_autonomous_social_config.json", ("proactive_provider_ids",), "autonomous_social 主动消息", "list"),
     ("astrbot_plugin_clonetts_config.json", ("llm_recognition",), "clonetts 语音识别", "id"),
+    ("astrbot_plugin_private_companion_config.json", ("model_assignment_config", "FAST_RESPONSE_PROVIDER_ID"), "陪伴插件 快速响应", "id"),
+    ("astrbot_plugin_private_companion_config.json", ("model_assignment_config", "COMPLEX_REASONING_PROVIDER_ID"), "陪伴插件 复杂推理", "id"),
+    ("astrbot_plugin_private_companion_config.json", ("model_assignment_config", "CREATIVE_MODEL_PROVIDER_ID"), "陪伴插件 创作", "id"),
+    ("astrbot_plugin_private_companion_config.json", ("model_assignment_config", "PLUGIN_VISION_PROVIDER_ID"), "陪伴插件 识图", "id"),
 )
 MULTI_FIELDS = (
     ("cmd_config.json", ("provider_settings", "default_image_caption_provider_id"), "图片描述", "id"),
@@ -56,6 +60,7 @@ PLUGIN_OF = {
     "astrbot_plugin_livingmemory_config.json": "astrbot_plugin_livingmemory",
     "astrbot_plugin_autonomous_social_config.json": "astrbot_plugin_autonomous_social",
     "astrbot_plugin_clonetts_config.json": "astrbot_plugin_clonetts",
+    "astrbot_plugin_private_companion_config.json": "astrbot_plugin_private_companion",
     "meme_manager_config.json": "meme_manager",
     "astrbot_plugin_stealer_config.json": "astrbot_plugin_stealer",
     "astrbot_plugin_group_chat_plus_config.json": "astrbot_plugin_group_chat_plus",

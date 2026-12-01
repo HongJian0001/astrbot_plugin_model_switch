@@ -17,6 +17,7 @@ AstrBot 换主模型只改了对话链路，下面这些地方经常还写着旧
 - autonomous_social 主动消息
 - clonetts 语音识别
 - 图片描述 / 长期记忆图片描述
+- 「我会永远陪着你」的快速响应 / 复杂推理 / 创作 / 识图模型
 - meme_manager、stealer、group_chat_plus、community_radar、memory_diary
 
 本插件负责把它们统一成「跟随全局」，并在 `/切换主模型 状态` 里逐项体检。
@@ -271,7 +272,7 @@ WebUI → 插件 → 模型一键切换：
 - `cmd_config.json` → `agent_runner.config.model.provider_id`（主对话链）
 - `cmd_config.json` → `agent_runner.config.model.fallback_provider_ids`（备用链，自动剔除已删除的 provider）
 - `cmd_config.json` → `provider_settings.default_image_caption_provider_id`
-- 各后台插件配置里的 provider 字段
+- 各后台插件配置里的 provider 字段（含「我会永远陪着你」的 4 个模型字段）
 
 `/切换主模型 跟随` 会把上述插件字段清空，回到 AstrBot 原生的「空值 = 跟随全局」。
 

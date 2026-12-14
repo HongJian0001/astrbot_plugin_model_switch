@@ -958,6 +958,7 @@ class ModelSwitchPlugin(Star):
                         self.logger.warning("配置页切换模型失败: %s", e)
                 cur = self._current()
             await self._sync_fallback(cur)
+            await self._ensure_fallback_runtime(cur)
             await self._refresh_info(switch_value=cur)
         except Exception as e:
             self.logger.warning("初始化模型配置信息失败: %s", e)
@@ -992,6 +993,31 @@ class ModelSwitchPlugin(Star):
                 await task
             except (asyncio.CancelledError, Exception):
                 pass
+
+    async def _ensure_fallback_runtime(self, cur: str = "") -> None:
+        """配置页保存/插件重载后，如果运行中的备用链和配置不一致，自动重建 pipeline。"""
+        h = self._fallback_health()
+        run = h["runtime"]
+        if run is None:
+            # 启动早期 pipeline 还没建好，或读不到 lifecycle
+            return
+        if list(run) == list(h["configured"]):
+            # 运行中与配置一致，清掉残留的“重启后生效”类提示
+            if self._fallback_notice and ("重启" in self._fallback_notice or "自动生效失败" in self._fallback_notice):
+                self._fallback_notice = ""
+            return
+        ok, msg = await self._reload_pipeline()
+        if not ok:
+            self._fallback_notice = (
+                f"备用链已写入，但自动生效失败：{msg}；请重启 AstrBot 或到配置页保存一次"
+            )
+            return
+        await asyncio.sleep(0.5)
+        h2 = self._fallback_health()
+        if list(h2["runtime"] or []) == list(h2["configured"]):
+            self._fallback_notice = ""
+        else:
+            self._fallback_notice = "备用链已写入，但运行中仍是旧值；请重启 AstrBot"
 
     async def _sync_fallback(self, cur: str, *, operator: str = "插件配置") -> str:
         """把插件配置里的备用列表写进 cmd_config；返回提示文案。"""
@@ -1091,6 +1117,8 @@ class ModelSwitchPlugin(Star):
             h2 = self._fallback_health()
             cat2 = {p["id"]: p for p in self._catalog()}
             same = h2["runtime"] == h2["configured"]
+            if same:
+                self._fallback_notice = ""
             await self._refresh_info()
             lines = [f"✅ {msg}", f"运行中备用链：{self._fmt_fb(h2['runtime'] or [], cat2)}"]
             lines.append("与配置一致 ✅" if same else "⚠️ 仍与配置不一致，建议重启 AstrBot")
@@ -1137,7 +1165,9 @@ class ModelSwitchPlugin(Star):
             h2 = self._fallback_health()
             live = self._fmt_fb(h2["runtime"] or [], cat)
             tail = f"✅ 已实时生效（{msg}）\n运行中备用链：{live}"
-            if h2["runtime"] != h2["configured"]:
+            if h2["runtime"] == h2["configured"]:
+                self._fallback_notice = ""
+            else:
                 tail += "\n⚠️ 读取结果仍与配置不一致，建议重启确认"
         else:
             tail = f"⚠️ 已写入配置，但自动生效失败：{msg}\n请到 WebUI 配置页点一次保存，或重启 AstrBot"

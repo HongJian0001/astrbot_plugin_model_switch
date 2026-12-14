@@ -376,19 +376,53 @@ class ModelSwitchPlugin(Star):
         cfg_ids = g(self.context.get_config(), FALLBACK, []) or []
         cfg_ids = [str(x) for x in cfg_ids if isinstance(x, str)]
         inst_map = getattr(self.context.provider_manager, "inst_map", {}) or {}
+        run_raw = self._runtime_fallbacks()
+        run_ids = [str(x) for x in run_raw] if run_raw is not None else []
+        all_ids: list[str] = []
+        for pid in [*cfg_ids, *run_ids]:
+            if pid not in all_ids:
+                all_ids.append(pid)
+        bad_cfg = [x for x in cfg_ids if x not in inst_map]
+        bad_run = [x for x in run_ids if x not in inst_map]
         return {
             "configured": cfg_ids,
-            "runtime": self._runtime_fallbacks(),
-            "bad": [x for x in cfg_ids if x not in inst_map],
-            "ok": len([x for x in cfg_ids if x in inst_map]),
+            "runtime": run_raw,
+            "bad": bad_cfg,
+            "bad_run": bad_run,
+            "ok": len(cfg_ids) - len(bad_cfg),
             "total": len(cfg_ids),
+            "all_ok": sum(1 for x in all_ids if x in inst_map),
+            "all_total": len(all_ids),
             "fixed": bool(self._configured_fallbacks()),
         }
 
-    def _fmt_fb(self, ids: list[str], cat: dict) -> str:
+    def _fmt_fb(self, ids: list[str], cat: dict, inst_map: dict | None = None) -> str:
         if not ids:
             return "未配置"
-        return "  ".join(f"{i}. {self._name(pid, cat)}" for i, pid in enumerate(ids, 1))
+        parts = []
+        for i, pid in enumerate(ids, 1):
+            name = self._name(pid, cat)
+            if inst_map is not None and pid not in inst_map:
+                name += "（失效）"
+            parts.append(f"{i}. {name}")
+        return "  ".join(parts)
+
+    @staticmethod
+    def _fb_parse_line(h: dict) -> str:
+        """可解析统计：配置 + 运行中一起算，失效项单独列出。"""
+        bad: list[str] = []
+        for pid in [*h.get("bad", []), *h.get("bad_run", [])]:
+            if pid not in bad:
+                bad.append(pid)
+        parts = [f"配置 {h['ok']}/{h['total']}"]
+        run = h.get("runtime")
+        if run is not None:
+            run_bad = len(h.get("bad_run", []))
+            parts.append(f"运行中 {len(run) - run_bad}/{len(run)}")
+        line = f"可解析：{h['all_ok']}/{h['all_total']}（" + "，".join(parts) + "）"
+        if bad:
+            line += f"  失效：{'、'.join(bad)}"
+        return line
 
     def _plan(self, data: dict, target: dict, old_runtime: str) -> tuple[list[dict], list[str], list[str]]:
         cmd = data.get("cmd_config.json")
@@ -817,6 +851,7 @@ class ModelSwitchPlugin(Star):
         cur_label = self._name(cur, cat) if cur else "未设置"
         cur_line = f"{cur_label}（{cur}）" if cur and cur_label != cur else cur_label
         health = self._fallback_health()
+        inst_map = getattr(self.context.provider_manager, "inst_map", {}) or {}
         mode = "插件固定" if health["fixed"] else "自动"
         lines = ["📊 模型切换状态", f"当前全局：{cur_line}",
                  f"备用链（{mode}）：{self._fmt_fb(health['configured'], cat)}"]
@@ -825,11 +860,10 @@ class ModelSwitchPlugin(Star):
             lines.append("运行中的备用链：读取失败（建议重启后确认）")
         else:
             same = run_ids == health["configured"]
-            lines.append(f"运行中的备用链：{self._fmt_fb(run_ids, cat)}" + ("" if same else "  ← 与配置不一致"))
+            lines.append(f"运行中的备用链：{self._fmt_fb(run_ids, cat, inst_map)}" + ("" if same else "  ← 与配置不一致"))
             if not same:
                 lines.append("  ⚠️ 运行中是启动时加载的旧值，重启 AstrBot 后才会用上面的配置")
-        bad = health["bad"]
-        lines.append(f"备用链可解析：{health['ok']}/{health['total']}" + (f"（失效：{'、'.join(bad)}）" if bad else ""))
+        lines.append("备用链" + self._fb_parse_line(health))
         lines.append(f"跟随全局：{follow} 项（仅启用插件的后台任务）")
         if drift:
             lines += [f"写死未跟随：{len(drift)} 项 ⚠️"] + [f"  · {x}" for x in drift[:8]]
@@ -1028,10 +1062,11 @@ class ModelSwitchPlugin(Star):
         h = self._fallback_health()
         if not args:
             run = h["runtime"]
+            inst_map = getattr(self.context.provider_manager, "inst_map", {}) or {}
             lines = ["🔁 备用链",
                      f"插件配置：{self._fmt_fb(h['configured'], cat)}",
-                     "运行中：" + ("读取失败（建议重启后确认）" if run is None else self._fmt_fb(run, cat)),
-                     f"可解析：{h['ok']}/{h['total']}" + (f"（失效：{'、'.join(h['bad'])}）" if h["bad"] else ""),
+                     "运行中：" + ("读取失败（建议重启后确认）" if run is None else self._fmt_fb(run, cat, inst_map)),
+                     self._fb_parse_line(h),
                      "",
                      "用法：",
                      "  /切换主模型 备用 2 3     按顺序设为第 2、3 个模型",

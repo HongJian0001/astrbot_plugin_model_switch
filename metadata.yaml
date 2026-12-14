@@ -14,7 +14,7 @@ desc: |
   - 备用模型可选：配置页多选或 /切换主模型 备用，状态页对比「配置 vs 运行中」
   - 联动「我会永远陪着你」：快速响应/复杂推理/创作/识图四个字段跟随主模型
   - 自动备份、读回校验、失败全量回滚；embedding/STT/TTS/omnidraw/qq_tools/rerank 不动
-version: 1.4.0
+version: 1.4.1
 author: 君莫笑
 repo: https://github.com/HongJian0001/astrbot_plugin_model_switch
 help: 发送 /切换主模型 查看可用模型；/切换主模型 状态 体检；/切换主模型 跟随 清除写死模型

@@ -9,7 +9,7 @@ desc: |
   - 自动跟随：humanoid_core、livingmemory、autonomous_social、clonetts、「我会永远陪着你」等写死的模型一键清空，全部跟随主模型
   - 状态体检：/切换主模型 状态，一眼看出哪些任务还在用旧模型、哪些已失效
   - 安全：改动前自动备份、写完校验、失败回滚；embedding / STT / TTS / 生图 / 视频模型不动
-version: 1.4.3
+version: 1.5.0
 author: 君莫笑
 repo: https://github.com/HongJian0001/astrbot_plugin_model_switch
 help: 发送 /切换主模型 查看可用模型；/切换主模型 状态 体检；/切换主模型 跟随 清除写死模型

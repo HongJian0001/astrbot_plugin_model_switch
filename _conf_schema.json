@@ -8,11 +8,17 @@
   },
   "fallback_provider_ids": {
     "description": "备用模型（按顺序尝试）",
-    "hint": "主模型请求失败时按顺序切换；最多 3 个。留空=插件自动推导。修改后需重启 AstrBot 才会被对话链路加载。",
+    "hint": "主模型请求失败时按顺序切换，最多 3 个。留空由插件自动推导。保存后自动同步运行中的备用链。",
     "type": "list",
     "items": {"type": "string"},
     "_special": "select_providers",
     "default": []
+  },
+  "notify_failures": {
+    "description": "主模型异常与恢复私聊提醒",
+    "hint": "QQ（OneBot）连续 3 轮失败时私聊首位主人，留空则通知首位 QQ 管理员。持续故障不重复提醒，恢复时通知一次。每个主模型 30 分钟内最多一次故障提醒。关闭后仍可查统计。",
+    "type": "bool",
+    "default": true
   },
   "current_model_info": {
     "description": "当前主模型",

@@ -18,6 +18,8 @@ from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
 from astrbot.core.provider.entities import ProviderType
 
+from .monitor import HealthMonitor
+
 try:
     from astrbot.core.star.star import star_map
 except Exception:  # pragma: no cover
@@ -138,6 +140,7 @@ class ModelSwitchPlugin(Star):
         self._config_error = ""
         self._fallback_notice = ""
         self._refresh_task: asyncio.Task | None = None
+        self._health = HealthMonitor(self)
 
     def _path(self, name: str) -> str:
         base = os.path.dirname(os.path.abspath(self.context.get_config().config_path))
@@ -619,7 +622,7 @@ class ModelSwitchPlugin(Star):
             lines.append("⚠️ 以下模型的 id 前缀与 UI 里的源名称不一致（AstrBot 重命名源后不会改模型 id，切换仍按 id 生效）：")
             for p in wrong:
                 lines.append(f"  · {p['source']} → id {p['id']}")
-        lines.append("回复 /切换主模型 编号 切换；/切换主模型 状态 体检；/切换主模型 跟随 改为跟随主模型；/切换主模型 测试 真发最小请求")
+        lines.append("回复 /切换主模型 编号 切换；/切换主模型 状态 体检；/切换主模型 统计 查看实际调用；/切换主模型 跟随 改为跟随主模型；/切换主模型 测试 真发最小请求")
         return "\n".join(lines)
 
     def _resolve(self, token: str) -> dict:
@@ -938,6 +941,7 @@ class ModelSwitchPlugin(Star):
                 self.logger.warning("保存模型配置信息失败: %s", e)
 
     async def initialize(self) -> None:
+        await self._health.load()
         self._start_auto_refresh()
         try:
             if not self._catalog():
@@ -986,6 +990,7 @@ class ModelSwitchPlugin(Star):
                 self.logger.debug("自动刷新模型配置信息失败: %s", e)
 
     async def terminate(self) -> None:
+        await self._health.close()
         task, self._refresh_task = self._refresh_task, None
         if task and not task.done():
             task.cancel()
@@ -1174,6 +1179,10 @@ class ModelSwitchPlugin(Star):
         await self._refresh_info()
         return "✅ 已设置备用链：\n" + body + "\n\n" + tail
 
+    @filter.on_agent_begin(priority=1000)
+    async def observe_chat(self, event: AstrMessageEvent, run_context):
+        self._health.attach(event, run_context)
+
     @filter.command("切换主模型")
     async def cmd_model_switch(self, event: AstrMessageEvent) -> AsyncGenerator[Any, None]:
         """切换全局主模型。"""
@@ -1191,6 +1200,14 @@ class ModelSwitchPlugin(Star):
                 break
         parts = raw.split()
         sub = parts[0] if parts else ""
+        if sub in ("统计", "stats"):
+            try:
+                pid = self._resolve(parts[1])["id"] if len(parts) > 1 else self._current()
+                text = self._health.summary(pid)
+            except ValueError as exc:
+                text = str(exc)
+            yield event.plain_result(text)
+            return
         if not sub or sub in ("列表", "list"):
             text = self._list_text()
             await self._refresh_info()
